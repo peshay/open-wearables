@@ -81,7 +81,7 @@ async def test_get_workouts_asks_for_one_copy_per_session(
         method="GET",
         url=(
             "https://api.test.com/api/v1/users/user-1/events/workouts"
-            "?start_date=2026-04-01&end_date=2026-04-30&limit=100&source_selection=per_session"
+            "?start_date=2026-04-01&end_date=2026-04-30&limit=100&source_selection=per_session&include=segments"
         ),
         json={"data": []},
     )

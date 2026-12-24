@@ -2,7 +2,10 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
+from app.constants.apple_strength import APPLE_STRENGTH_EQUIPMENT, APPLE_STRENGTH_EXERCISES
 from app.schemas.providers.mobile_sdk.sync_request import Workout, WorkoutLap, WorkoutSegment
+
+_STRENGTH_SET_TYPE = "strength_set"
 
 # HealthKit metadata keys, as old iOS SDK builds send them (values stringified).
 _HK_STROKE_STYLE_KEY = "HKSwimmingStrokeStyle"
@@ -30,6 +33,9 @@ _STROKE_NAMES: dict[str, str | None] = {
     "unknown": None,
 }
 
+# HealthKit's HKWorkoutMuscleSide bit mask.
+_SIDES: dict[int, str] = {1: "left", 2: "right", 3: "both"}
+
 _LEADING_NUMBER = re.compile(r"^\s*(-?\d+(?:\.\d+)?)")
 
 
@@ -40,7 +46,10 @@ def build_workout_segments(workout: Workout) -> list[dict[str, Any]] | None:
         kind = _lap_kind(lap)
         if kind is not None:
             items.append((kind, lap))
-    items.extend(("split", segment) for segment in workout.segments or [])
+    items.extend(
+        ("set" if segment.type == _STRENGTH_SET_TYPE else "split", segment) for segment in workout.segments or []
+    )
+    # The sort is stable: HealthKit gives all sets of an exercise the same start, so they keep their order.
     items.sort(key=lambda item: _as_utc(item[1].startDate))
 
     counters: dict[str, int] = {}
@@ -63,6 +72,9 @@ def _lap_kind(lap: WorkoutLap) -> str | None:
 
 
 def _build_segment(kind: str, index: int, item: WorkoutLap | WorkoutSegment) -> dict[str, Any]:
+    if kind == "set" and isinstance(item, WorkoutSegment):
+        return _build_set(index, item)
+
     elapsed = (_as_utc(item.endDate) - _as_utc(item.startDate)).total_seconds()
     seg: dict[str, Any] = {
         "kind": kind,
@@ -90,6 +102,30 @@ def _build_segment(kind: str, index: int, item: WorkoutLap | WorkoutSegment) -> 
                 seg["split_type"] = "segment"
 
     return {k: v for k, v in seg.items() if v is not None}
+
+
+def _build_set(index: int, item: WorkoutSegment) -> dict[str, Any]:
+    """One strength set. An id newer than the name tables is kept as a number, so it can be named later."""
+    exercise = _name(APPLE_STRENGTH_EXERCISES, item.exerciseType)
+    seg: dict[str, Any] = {
+        "kind": "set",
+        "index": index,
+        "start_time": _iso(item.startDate),
+        "exercise_index": item.exerciseIndex,
+        "set_index": item.setIndex,
+        "exercise": exercise,
+        "exercise_id": item.exerciseType if exercise is None else None,
+        "repetitions": item.repetitions,
+        "duration_seconds": _r2(item.durationSeconds),
+        "weight_kg": _r2(item.weightKg),
+        "side": _SIDES.get(item.side) if item.side is not None else None,
+        "equipment": [_name(APPLE_STRENGTH_EQUIPMENT, e) or f"unknown_{e}" for e in item.equipment or []] or None,
+    }
+    return {k: v for k, v in seg.items() if v is not None}
+
+
+def _name(names: tuple[str, ...], value: int | None) -> str | None:
+    return names[value] if value is not None and 0 <= value < len(names) else None
 
 
 def _stroke_style(lap: WorkoutLap) -> str | None:

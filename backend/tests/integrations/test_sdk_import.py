@@ -833,6 +833,61 @@ class TestAppleSDKImportEdgeCases:
             },
         ]
 
+    def test_import_apple_strength_sets_as_segments(
+        self,
+        db: Session,
+        import_service: ImportService,
+    ) -> None:
+        """Sets of an Apple strength workout are stored with exercise and equipment names."""
+        user = UserFactory()
+        at = {"startDate": "2026-09-01T06:00:10Z", "endDate": "2026-09-01T06:00:10Z", "type": "strength_set"}
+        payload = {
+            **SDK_ENVELOPE,
+            "data": {
+                "workouts": [
+                    {
+                        "id": "DDDD1111-2222-3333-4444-555566667777",
+                        "type": "strength_training",
+                        "startDate": "2026-09-01T06:00:00Z",
+                        "endDate": "2026-09-01T06:30:00Z",
+                        "laps": None,
+                        "segments": [
+                            {
+                                **at,
+                                "exerciseType": 230,
+                                "exerciseIndex": 0,
+                                "setIndex": 0,
+                                "repetitions": 12,
+                                "weightKg": 12,
+                                "side": 3,
+                                "equipment": [9],
+                            }
+                        ],
+                    }
+                ],
+            },
+        }
+
+        result = import_service.load_data(db, payload, str(user.id))
+
+        assert result["workouts_saved"] == 1
+        workout = db.query(EventRecord).filter(EventRecord.category == "workout").one()
+        details = db.query(WorkoutDetails).filter(WorkoutDetails.record_id == workout.id).one()
+        assert details.segments == [
+            {
+                "kind": "set",
+                "index": 0,
+                "start_time": "2026-09-01T06:00:10+00:00",
+                "exercise_index": 0,
+                "set_index": 0,
+                "exercise": "swing",
+                "repetitions": 12,
+                "weight_kg": 12.0,
+                "side": "both",
+                "equipment": ["kettlebell"],
+            }
+        ]
+
     def test_import_workout_without_energy_statistic_leaves_calories_unset(
         self,
         db: Session,

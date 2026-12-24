@@ -297,6 +297,28 @@ Heart-rate zones, power zones and lap segments are omitted by default because th
 payload size. Request them explicitly with `?include=zones` and `?include=segments` (repeat the
 parameter to ask for both).
 
+A strength workout tracked with Gym Strength in Apple Fitness+ (iOS 27.3 and later) has one segment
+of kind `set` per set. The iOS SDK sends the sets with every workout; no extra permission is needed.
+
+```json
+{
+  "kind": "set",
+  "index": 8,
+  "start_time": "2026-09-01T06:15:31+00:00",
+  "exercise_index": 2,
+  "set_index": 0,
+  "exercise": "swing",
+  "repetitions": 12,
+  "weight_kg": 12.0,
+  "side": "both",
+  "equipment": ["kettlebell"]
+}
+```
+
+A set done for time has `duration_seconds` instead of `repetitions`. An exercise that Apple added
+after the Open Wearables release has a numeric `exercise_id` instead of `exercise`. Apple has no
+public API for sets, so an iOS update can stop them from arriving; the workout itself still syncs.
+
 Sleep sessions follow the same rule: `sleep_stage_intervals` is omitted unless you pass
 `?include=stages` on `/events/sleep`.
 

@@ -140,6 +140,8 @@ class OpenWearablesClient:
             # The same workout often arrives from several providers (e.g. Strava and Apple Health);
             # keep only the highest-priority copy so counts, durations and calories are not doubled.
             "source_selection": "per_session",
+            # Strength sets are segments, which the API leaves out unless asked.
+            "include": "segments",
         }
         if record_type:
             params["record_type"] = record_type

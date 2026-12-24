@@ -152,12 +152,22 @@ class WorkoutLap(BaseModel):
 
 
 class WorkoutSegment(BaseModel):
-    """Exercise segment of a workout (Health Connect `ExerciseSegment`)."""
+    """Exercise segment of a workout (Health Connect `ExerciseSegment`) or one Apple strength set."""
 
-    type: str | None = None
+    # NaN / Infinity fail validation, so the segment is dropped instead of stored.
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    type: str | None = None  # `strength_set` for an Apple strength set, which also fills the fields below
     startDate: datetime
     endDate: datetime
     repetitions: int | None = None
+    exerciseType: int | None = Field(None, description="HealthKit's numeric exercise id; the backend names it.")
+    exerciseIndex: int | None = Field(None, description="Position of the exercise in the workout.")
+    setIndex: int | None = Field(None, description="Position of the set in its exercise.")
+    durationSeconds: float | None = Field(None, description="Length of a timed set, instead of `repetitions`.")
+    weightKg: float | None = None
+    side: int | None = Field(None, description="HealthKit's side bit mask; 3 is both sides.")
+    equipment: list[int] | None = Field(None, description="HealthKit's numeric equipment ids.")
     metadata: dict[str, Any] | None = None
 
 

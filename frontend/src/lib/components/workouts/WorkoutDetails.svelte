@@ -24,6 +24,13 @@
 	let chosen = $state('');
 	const kind = $derived(kinds.find((entry) => entry.type === chosen) ?? kinds[0]);
 
+	const recorded = $derived.by(() => {
+		const segments = workout.segments ?? [];
+		const sets = segments.filter((segment) => segment.kind === 'set').length;
+		const laps = segments.length - sets;
+		return [sets && `${sets} sets`, laps && `${laps} laps`].filter(Boolean).join(' and ');
+	});
+
 	const params = $derived(
 		new URLSearchParams({
 			from: workout.start_time,
@@ -34,13 +41,9 @@
 	);
 </script>
 
-<!-- Laps are stored but not drawn yet; saying so beats an empty space that
+<!-- Laps and sets are stored but not drawn yet; saying so beats an empty space that
      reads as "this workout has none". -->
-<EventDetails
-	deleteLabel="Delete workout"
-	{ondelete}
-	note={workout.segments?.length ? `${workout.segments.length} laps recorded` : ''}
->
+<EventDetails deleteLabel="Delete workout" {ondelete} note={recorded && `${recorded} recorded`}>
 	<div class="flex flex-col gap-1.5">
 		<Caption>During the workout</Caption>
 

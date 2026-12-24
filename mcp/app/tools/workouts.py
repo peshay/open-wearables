@@ -1,6 +1,8 @@
 """MCP tools for querying workout records."""
 
 import logging
+from itertools import groupby
+from typing import Any
 
 from fastmcp import FastMCP
 
@@ -12,6 +14,24 @@ logger = logging.getLogger(__name__)
 
 # Create router for workout-related tools
 workouts_router = FastMCP(name="Workout Tools")
+
+_SET_FIELDS = ("repetitions", "duration_seconds", "weight_kg", "side", "equipment")
+
+
+def _exercises(segments: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    """Group a workout's strength sets by exercise; laps and other segments are left out."""
+    sets = [s for s in segments or [] if s.get("kind") == "set"]
+    exercises = []
+    for (_, name, exercise_id), group in groupby(
+        sets, key=lambda s: (s.get("exercise_index"), s.get("exercise"), s.get("exercise_id"))
+    ):
+        exercises.append(
+            {
+                "exercise": name or f"unknown_{exercise_id}",
+                "sets": [{field: s[field] for field in _SET_FIELDS if s.get(field) is not None} for s in group],
+            }
+        )
+    return exercises or None
 
 
 @workouts_router.tool
@@ -25,7 +45,8 @@ async def get_workout_events(
     Get workout events for a user within a date range.
 
     This tool retrieves discrete workout sessions including type, duration, distance,
-    calories, and heart rate data (if available from the wearable device).
+    calories, and heart rate data (if available from the wearable device). Strength workouts
+    also carry their exercises with every set, if the source records them.
 
     Args:
         user_id: UUID of the user. Use get_users to discover available users.
@@ -62,6 +83,24 @@ async def get_workout_events(
                     "avg_pace_sec_per_km": 360,
                     "elevation_gain_meters": 85.0,
                     "source": "garmin"
+                },
+                {
+                    "id": "uuid-workout-2",
+                    "type": "strength_training",
+                    ...
+                    "source": "apple",
+                    "exercises": [
+                        {
+                            "exercise": "swing",
+                            "sets": [
+                                {"repetitions": 12, "weight_kg": 12.0, "side": "both", "equipment": ["kettlebell"]}
+                            ]
+                        },
+                        {
+                            "exercise": "pushup",
+                            "sets": [{"duration_seconds": 40.0, "side": "both", "equipment": ["bodyweight"]}]
+                        }
+                    ]
                 }
             ],
             "summary": {
@@ -82,6 +121,10 @@ async def get_workout_events(
           "this month" -> start_date = first of month, end_date = today
         - Use the workout_type filter to narrow down results (e.g., "show my runs").
         - Duration is in seconds, distance in meters, pace in seconds per km.
+        - 'exercises' is only present when the source records sets. A set has either repetitions
+          or, when it was done for time, duration_seconds. Don't infer repetitions from a duration.
+        - 'weight_kg' is the weight as the user logged it; whether a pair of dumbbells was logged
+          per hand or in total is not known.
         - The 'source' field indicates which wearable provided the data (garmin, whoop, etc.)
         - Common workout types: running, cycling, swimming, strength_training, walking,
           hiking, yoga, hiit, rowing, elliptical, pilates
@@ -132,6 +175,7 @@ async def get_workout_events(
             workout_types[w_type] = workout_types.get(w_type, 0) + 1
 
             source = record.get("source", {})
+            exercises = _exercises(record.get("segments"))
             records.append(
                 {
                     "id": str(record.get("id")),
@@ -146,6 +190,7 @@ async def get_workout_events(
                     "avg_pace_sec_per_km": record.get("avg_pace_sec_per_km"),
                     "elevation_gain_meters": record.get("elevation_gain_meters"),
                     "source": source.get("provider") if isinstance(source, dict) else source,
+                    **({"exercises": exercises} if exercises else {}),
                 }
             )
 

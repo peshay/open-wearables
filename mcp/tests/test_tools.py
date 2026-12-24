@@ -483,3 +483,62 @@ async def test_get_sleep_summary_sends_dates_unchanged(httpx_mock: HTTPXMock) ->
     assert result["period"] == {"start": "2026-01-01", "end": "2026-01-07"}
     assert result["records"][0]["date"] == "2026-01-07"
     assert result["records"][0]["stages"]["deep_minutes"] == 80
+
+
+async def test_get_workout_events_groups_sets_by_exercise(httpx_mock: HTTPXMock) -> None:
+    """Strength sets come back under their exercise; a workout with laps only gets no `exercises`."""
+    httpx_mock.add_response(method="GET", url=f"https://api.test.com/api/v1/users/{USER_ID}", json=USER_PAYLOAD)
+    swing = {"kind": "set", "exercise_index": 0, "exercise": "swing", "repetitions": 12, "equipment": ["kettlebell"]}
+    workout = {"start_time": "2026-01-02T18:00:00Z", "end_time": "2026-01-02T18:30:00Z", "duration_seconds": 1800}
+    httpx_mock.add_response(
+        method="GET",
+        url=(
+            f"https://api.test.com/api/v1/users/{USER_ID}/events/workouts"
+            "?start_date=2026-01-01&end_date=2026-01-07&limit=100&source_selection=per_session&include=segments"
+        ),
+        json={
+            "data": [
+                {
+                    **workout,
+                    "id": "w1",
+                    "type": "strength_training",
+                    "source": {"provider": "apple"},
+                    "segments": [
+                        {**swing, "index": 0, "set_index": 0, "weight_kg": 12.0},
+                        {**swing, "index": 1, "set_index": 1, "weight_kg": 16.0},
+                        {
+                            "kind": "set",
+                            "index": 2,
+                            "exercise_index": 1,
+                            "exercise": "pushup",
+                            "duration_seconds": 40.0,
+                        },
+                        {"kind": "set", "index": 3, "exercise_index": 2, "exercise_id": 9999, "repetitions": 5},
+                    ],
+                },
+                {
+                    **workout,
+                    "id": "w2",
+                    "type": "running",
+                    "source": {"provider": "garmin"},
+                    "segments": [{"kind": "lap", "index": 0, "distance_meters": 1000}],
+                },
+            ]
+        },
+    )
+
+    result = await get_workout_events(user_id=USER_ID, start_date="2026-01-01", end_date="2026-01-07")
+
+    strength, run = result["records"]
+    assert strength["exercises"] == [
+        {
+            "exercise": "swing",
+            "sets": [
+                {"repetitions": 12, "weight_kg": 12.0, "equipment": ["kettlebell"]},
+                {"repetitions": 12, "weight_kg": 16.0, "equipment": ["kettlebell"]},
+            ],
+        },
+        {"exercise": "pushup", "sets": [{"duration_seconds": 40.0}]},
+        {"exercise": "unknown_9999", "sets": [{"repetitions": 5}]},
+    ]
+    assert "exercises" not in run

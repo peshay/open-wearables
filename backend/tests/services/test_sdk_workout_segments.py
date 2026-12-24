@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import pytest
+
 from app.schemas.providers.mobile_sdk.sync_request import Workout
 from app.services.sdk.workout_segments import build_workout_segments
 
@@ -180,3 +182,93 @@ class TestTolerance:
         [lap] = build_workout_segments(workout) or []
 
         assert lap["elapsed_seconds"] == 60
+
+
+class TestStrengthSets:
+    """Sets as the iOS SDK reads them from an Apple Fitness+ Gym Strength workout."""
+
+    def test_sets_are_named_and_keep_their_order(self) -> None:
+        # All sets of an exercise share its start and have no length of their own.
+        at = _at("06:00:00", "06:00:00", type="strength_set")
+        workout = _workout(
+            type="strength_training",
+            segments=[
+                {
+                    **at,
+                    "exerciseType": 119,
+                    "exerciseIndex": 0,
+                    "setIndex": i,
+                    "repetitions": reps,
+                    "weightKg": 6,
+                    "side": 3,
+                    "equipment": [9],
+                }
+                for i, reps in enumerate([22, 16])
+            ],
+        )
+
+        segments = build_workout_segments(workout) or []
+
+        assert [s["repetitions"] for s in segments] == [22, 16]
+        assert segments[1] == {
+            "kind": "set",
+            "index": 1,
+            "start_time": "2026-09-01T06:00:00+00:00",
+            "exercise_index": 0,
+            "set_index": 1,
+            "exercise": "plank_pull_through_alternating",
+            "repetitions": 16,
+            "weight_kg": 6,
+            "side": "both",
+            "equipment": ["kettlebell"],
+        }
+
+    def test_timed_bodyweight_set_has_a_duration_and_no_repetitions(self) -> None:
+        workout = _workout(
+            segments=[
+                _at(
+                    "06:00:00",
+                    "06:00:00",
+                    type="strength_set",
+                    exerciseType=166,
+                    durationSeconds=42.60578,
+                    equipment=[0],
+                )
+            ]
+        )
+
+        [pushup] = build_workout_segments(workout) or []
+
+        assert pushup["exercise"] == "pushup"
+        assert pushup["duration_seconds"] == 42.61
+        assert pushup["equipment"] == ["bodyweight"]
+        assert not {"repetitions", "weight_kg", "side"} & pushup.keys()
+
+    def test_ids_newer_than_the_tables_are_kept(self) -> None:
+        workout = _workout(
+            segments=[
+                _at("06:00:00", "06:00:00", type="strength_set", exerciseType=9999, repetitions=5, equipment=[9, 99])
+            ]
+        )
+
+        [unknown] = build_workout_segments(workout) or []
+
+        assert "exercise" not in unknown
+        assert unknown["exercise_id"] == 9999
+        assert unknown["equipment"] == ["kettlebell", "unknown_99"]
+
+    def test_a_malformed_set_is_dropped_on_its_own(self) -> None:
+        good = _at("06:00:00", "06:00:00", type="strength_set", exerciseType=230, repetitions=11, weightKg=12)
+        workout = _workout(segments=[good, {**good, "weightKg": float("nan")}, {**good, "repetitions": "many"}])
+
+        assert [s["exercise"] for s in build_workout_segments(workout) or []] == ["swing"]
+
+    @pytest.mark.parametrize(
+        ("exercise_type", "name"),
+        [(0, "arm_circle"), (17, "cat_cow_standing"), (188, "row_bent_over_wide_grip"), (242, "windmill_single_side")],
+    )
+    def test_exercise_ids_match_the_device(self, exercise_type: int, name: str) -> None:
+        """Pins ids read on iOS 27.3.1, so an insert into the table cannot shift the others unnoticed."""
+        workout = _workout(segments=[_at("06:00:00", "06:00:00", type="strength_set", exerciseType=exercise_type)])
+
+        assert [s["exercise"] for s in build_workout_segments(workout) or []] == [name]
