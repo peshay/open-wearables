@@ -488,7 +488,13 @@ async def test_get_sleep_summary_sends_dates_unchanged(httpx_mock: HTTPXMock) ->
 async def test_get_workout_events_groups_sets_by_exercise(httpx_mock: HTTPXMock) -> None:
     """Strength sets come back under their exercise; a workout with laps only gets no `exercises`."""
     httpx_mock.add_response(method="GET", url=f"https://api.test.com/api/v1/users/{USER_ID}", json=USER_PAYLOAD)
-    swing = {"kind": "set", "exercise_index": 0, "exercise": "swing", "repetitions": 12, "equipment": ["kettlebell"]}
+    swing = {
+        "kind": "set",
+        "exercise_index": 0,
+        "exercise_name": "swing",
+        "repetitions": 12,
+        "equipment": ["kettlebell"],
+    }
     workout = {"start_time": "2026-01-02T18:00:00Z", "end_time": "2026-01-02T18:30:00Z", "duration_seconds": 1800}
     httpx_mock.add_response(
         method="GET",
@@ -510,7 +516,7 @@ async def test_get_workout_events_groups_sets_by_exercise(httpx_mock: HTTPXMock)
                             "kind": "set",
                             "index": 2,
                             "exercise_index": 1,
-                            "exercise": "pushup",
+                            "exercise_name": "pushup",
                             "duration_seconds": 40.0,
                         },
                         {"kind": "set", "index": 3, "exercise_index": 2, "exercise_id": 9999, "repetitions": 5},

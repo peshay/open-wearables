@@ -113,7 +113,7 @@ def _build_set(index: int, item: WorkoutSegment) -> dict[str, Any]:
         "start_time": _iso(item.startDate),
         "exercise_index": item.exerciseIndex,
         "set_index": item.setIndex,
-        "exercise": exercise,
+        "exercise_name": exercise,
         "exercise_id": item.exerciseType if exercise is None else None,
         "repetitions": item.repetitions,
         "duration_seconds": _r2(item.durationSeconds),

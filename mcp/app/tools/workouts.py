@@ -23,7 +23,7 @@ def _exercises(segments: list[dict[str, Any]] | None) -> list[dict[str, Any]] | 
     sets = [s for s in segments or [] if s.get("kind") == "set"]
     exercises = []
     for (_, name, exercise_id), group in groupby(
-        sets, key=lambda s: (s.get("exercise_index"), s.get("exercise"), s.get("exercise_id"))
+        sets, key=lambda s: (s.get("exercise_index"), s.get("exercise_name"), s.get("exercise_id"))
     ):
         exercises.append(
             {

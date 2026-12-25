@@ -216,7 +216,7 @@ class TestStrengthSets:
             "start_time": "2026-09-01T06:00:00+00:00",
             "exercise_index": 0,
             "set_index": 1,
-            "exercise": "plank_pull_through_alternating",
+            "exercise_name": "plank_pull_through_alternating",
             "repetitions": 16,
             "weight_kg": 6,
             "side": "both",
@@ -239,7 +239,7 @@ class TestStrengthSets:
 
         [pushup] = build_workout_segments(workout) or []
 
-        assert pushup["exercise"] == "pushup"
+        assert pushup["exercise_name"] == "pushup"
         assert pushup["duration_seconds"] == 42.61
         assert pushup["equipment"] == ["bodyweight"]
         assert not {"repetitions", "weight_kg", "side"} & pushup.keys()
@@ -253,7 +253,7 @@ class TestStrengthSets:
 
         [unknown] = build_workout_segments(workout) or []
 
-        assert "exercise" not in unknown
+        assert "exercise_name" not in unknown
         assert unknown["exercise_id"] == 9999
         assert unknown["equipment"] == ["kettlebell", "unknown_99"]
 
@@ -261,7 +261,7 @@ class TestStrengthSets:
         good = _at("06:00:00", "06:00:00", type="strength_set", exerciseType=230, repetitions=11, weightKg=12)
         workout = _workout(segments=[good, {**good, "weightKg": float("nan")}, {**good, "repetitions": "many"}])
 
-        assert [s["exercise"] for s in build_workout_segments(workout) or []] == ["swing"]
+        assert [s["exercise_name"] for s in build_workout_segments(workout) or []] == ["swing"]
 
     @pytest.mark.parametrize(
         ("exercise_type", "name"),
@@ -271,4 +271,4 @@ class TestStrengthSets:
         """Pins ids read on iOS 27.3.1, so an insert into the table cannot shift the others unnoticed."""
         workout = _workout(segments=[_at("06:00:00", "06:00:00", type="strength_set", exerciseType=exercise_type)])
 
-        assert [s["exercise"] for s in build_workout_segments(workout) or []] == [name]
+        assert [s["exercise_name"] for s in build_workout_segments(workout) or []] == [name]

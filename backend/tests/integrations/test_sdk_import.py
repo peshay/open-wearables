@@ -880,7 +880,7 @@ class TestAppleSDKImportEdgeCases:
                 "start_time": "2026-09-01T06:00:10+00:00",
                 "exercise_index": 0,
                 "set_index": 0,
-                "exercise": "swing",
+                "exercise_name": "swing",
                 "repetitions": 12,
                 "weight_kg": 12.0,
                 "side": "both",
