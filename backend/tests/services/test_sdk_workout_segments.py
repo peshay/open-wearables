@@ -223,6 +223,17 @@ class TestStrengthSets:
             "equipment": ["kettlebell"],
         }
 
+    def test_sets_with_the_same_start_are_ordered_by_position(self) -> None:
+        at = _at("06:00:00", "06:00:00", type="strength_set")
+        workout = _workout(
+            segments=[{**at, "exerciseIndex": e, "setIndex": s} for e, s in [(1, 0), (0, 1), (1, 1), (0, 0)]]
+        )
+
+        segments = build_workout_segments(workout) or []
+
+        assert [(s["exercise_index"], s["set_index"]) for s in segments] == [(0, 0), (0, 1), (1, 0), (1, 1)]
+        assert [s["index"] for s in segments] == [0, 1, 2, 3]
+
     def test_timed_bodyweight_set_has_a_duration_and_no_repetitions(self) -> None:
         workout = _workout(
             segments=[

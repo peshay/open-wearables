@@ -49,8 +49,7 @@ def build_workout_segments(workout: Workout) -> list[dict[str, Any]] | None:
     items.extend(
         ("set" if segment.type == _STRENGTH_SET_TYPE else "split", segment) for segment in workout.segments or []
     )
-    # The sort is stable: HealthKit gives all sets of an exercise the same start, so they keep their order.
-    items.sort(key=lambda item: _as_utc(item[1].startDate))
+    items.sort(key=lambda item: _sort_key(item[1]))
 
     counters: dict[str, int] = {}
     segments: list[dict[str, Any]] = []
@@ -59,6 +58,14 @@ def build_workout_segments(workout: Workout) -> list[dict[str, Any]] | None:
         counters[kind] = index + 1
         segments.append(_build_segment(kind, index, item))
     return segments or None
+
+
+def _sort_key(item: WorkoutLap | WorkoutSegment) -> tuple[datetime, int, int]:
+    """By start; HealthKit gives all sets of an exercise the same one, so their position breaks the tie."""
+    start = _as_utc(item.startDate)
+    if isinstance(item, WorkoutSegment):
+        return start, item.exerciseIndex or 0, item.setIndex or 0
+    return start, 0, 0
 
 
 def _lap_kind(lap: WorkoutLap) -> str | None:
